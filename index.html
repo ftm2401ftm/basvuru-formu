@@ -165,15 +165,27 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
   const sigBox = document.getElementById('sigBox');
   const hint = document.getElementById('sigHint');
   let drawing = false, hasDrawn = false;
+  let signatureDataUrl = null;
 
   function resize() {
     const r = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
+    const oldW = canvas.width, oldH = canvas.height;
+    const newW = r.width * dpr, newH = r.height * dpr;
+    if (oldW === newW && oldH === newH) return;
+    if (hasDrawn && !signatureDataUrl) {
+      try { signatureDataUrl = canvas.toDataURL(); } catch(e) {}
+    }
+    canvas.width = newW;
+    canvas.height = newH;
     ctx.scale(dpr, dpr);
     ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#000';
+    if (signatureDataUrl) {
+      const img = new Image();
+      img.onload = function() { ctx.drawImage(img, 0, 0, r.width, r.height); };
+      img.src = signatureDataUrl;
+    }
   }
   resize();
   window.addEventListener('resize', resize);
@@ -192,7 +204,12 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
     if (!drawing) return; e.preventDefault();
     const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke();
   }
-  function stopDraw() { drawing = false; }
+  function stopDraw() {
+    drawing = false;
+    if (hasDrawn) {
+      try { signatureDataUrl = canvas.toDataURL(); } catch(e) {}
+    }
+  }
 
   canvas.addEventListener('mousedown', startDraw);
   canvas.addEventListener('mousemove', draw);
@@ -204,7 +221,8 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
 
   document.getElementById('clearSig').addEventListener('click', () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    hasDrawn = false; hint.classList.remove('hidden'); sigBox.classList.remove('active');
+    hasDrawn = false; signatureDataUrl = null;
+    hint.classList.remove('hidden'); sigBox.classList.remove('active');
   });
 
   // Onayla
@@ -281,7 +299,15 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
     cx.fillText('Başvuru Tarihi  :  ' + g('basvuruTarihi'), m, y); y += 18;
     cx.fillText('Adı ve Soyadı   :  ' + g('basvuranAd'), m, y); y += 22;
     cx.fillText('İmzası          :', m, y);
-    if (hasDrawn) { try { cx.drawImage(canvas, m + 130, y - 14, 200, 75); } catch(e) {} }
+    if (hasDrawn && signatureDataUrl) {
+      try {
+        const sigImg = new Image();
+        sigImg.src = signatureDataUrl;
+        cx.drawImage(sigImg, m + 130, y - 14, 200, 75);
+      } catch(e) {}
+    } else if (hasDrawn) {
+      try { cx.drawImage(canvas, m + 130, y - 14, 200, 75); } catch(e) {}
+    }
     y += 80;
     const fy = H - 45;
     cx.strokeStyle = '#999'; cx.lineWidth = 0.5;
