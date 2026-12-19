@@ -237,7 +237,7 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
   });
 
   // Form canvas çiz
-  function drawFormOnCanvas() {
+  async function drawFormOnCanvas() {
     const g = id => document.getElementById(id).value || '';
     const W = 794, H = 1123, sc = 2, m = 50;
     const fc = document.createElement('canvas');
@@ -300,11 +300,15 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
     cx.fillText('Adı ve Soyadı   :  ' + g('basvuranAd'), m, y); y += 22;
     cx.fillText('İmzası          :', m, y);
     if (hasDrawn && signatureDataUrl) {
-      try {
+      await new Promise((resolve) => {
         const sigImg = new Image();
+        sigImg.onload = function() {
+          cx.drawImage(sigImg, m + 130, y - 14, 200, 75);
+          resolve();
+        };
+        sigImg.onerror = resolve;
         sigImg.src = signatureDataUrl;
-        cx.drawImage(sigImg, m + 130, y - 14, 200, 75);
-      } catch(e) {}
+      });
     } else if (hasDrawn) {
       try { cx.drawImage(canvas, m + 130, y - 14, 200, 75); } catch(e) {}
     }
@@ -321,9 +325,9 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
   }
 
   // PDF oluştur
-  function createPDF() {
+  async function createPDF() {
     const g = id => document.getElementById(id).value || '';
-    const formCanvas = drawFormOnCanvas();
+    const formCanvas = await drawFormOnCanvas();
     const imgDataUrl = formCanvas.toDataURL('image/jpeg', 0.92);
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF('p', 'mm', 'a4');
@@ -335,9 +339,9 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
   }
 
   // PDF İndir
-  document.getElementById('downloadBtn').addEventListener('click', () => {
+  document.getElementById('downloadBtn').addEventListener('click', async () => {
     try {
-      const { pdf, fileName } = createPDF();
+      const { pdf, fileName } = await createPDF();
       pdf.save(fileName);
     } catch(e) {
       alert('PDF oluşturulurken hata: ' + e.message);
@@ -346,7 +350,7 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); pa
 
   // WhatsApp ile gönder — Chrome'da çalışır
   async function sendViaWhatsApp(phone) {
-    const { pdf, fileName } = createPDF();
+    const { pdf, fileName } = await createPDF();
     const pdfBlob = pdf.output('blob');
     const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
     const msg = 'Merhaba, başvuru formu ekte gönderilmiştir.';
